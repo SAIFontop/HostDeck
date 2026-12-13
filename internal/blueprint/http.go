@@ -16,6 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -124,11 +126,28 @@ func download(ctx context.Context, url, dest string, o downloadOpts) error {
 	}
 	part := dest + ".part"
 	var lastErr error
-	for attempt := 1; attempt <= 4; attempt++ {
+	watch := &speedWatch{enabled: true}
+	reconnect := false
+	parallelDone := false
+	if st, err := os.Stat(part); err != nil || st.Size() == 0 {
+		if total := probeRanges(ctx, url); total >= parallelMinSize {
+			err := downloadParallel(ctx, url, part, total, o, logf)
+			switch {
+			case err == nil:
+				parallelDone = true
+			case ctx.Err() != nil:
+				return ctx.Err()
+			default:
+				logf(fmt.Sprintf("Parallel download failed (%v), using one connection", err))
+				os.Remove(part)
+			}
+		}
+	}
+	for attempt := 1; attempt <= 4 && !parallelDone; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if attempt > 1 {
+		if attempt > 1 && !reconnect {
 			logf(fmt.Sprintf("Retrying download (attempt %d/4): %v", attempt, lastErr))
 			select {
 			case <-ctx.Done():
@@ -136,9 +155,21 @@ func download(ctx context.Context, url, dest string, o downloadOpts) error {
 			case <-time.After(time.Duration(attempt*attempt) * time.Second):
 			}
 		}
-		err := downloadOnce(ctx, url, part, o, logf)
+		reconnect = false
+		err := downloadOnce(ctx, url, part, o, logf, watch)
 		if err == nil {
 			break
+		}
+		var slow *slowError
+		if errors.As(err, &slow) && ctx.Err() == nil {
+			watch.reconnects++
+			if watch.reconnects >= maxSlowReconnects {
+				watch.enabled = false // this host is just slow from here: stop switching connections
+			}
+			logf(fmt.Sprintf("Slow connection (%s/s), reconnecting and resuming...", humanBytes(int64(slow.speed))))
+			reconnect = true
+			attempt-- // a speed reconnect is not a failed attempt
+			continue
 		}
 		lastErr = err
 		var perm *permanentError
@@ -174,12 +205,77 @@ type permanentError struct{ err error }
 func (p *permanentError) Error() string { return p.err.Error() }
 func (p *permanentError) Unwrap() error { return p.err }
 
-func downloadOnce(ctx context.Context, url, part string, o downloadOpts, logf func(string)) error {
+// slowError ends a download attempt whose connection crawled; download resumes on a new one.
+type slowError struct{ speed float64 }
+
+func (e *slowError) Error() string { return fmt.Sprintf("connection too slow (%.0f B/s)", e.speed) }
+
+const (
+	maxSlowReconnects = 8
+	slowFloor         = 256 << 10 // bytes/s: below this a connection is "slow" before we know better
+	speedWindow       = 3 * time.Second
+)
+
+// speedWatch carries what one download learned across its connections. Some CDN edges hand
+// out the occasional connection that crawls at a few KB/s while the next one runs at full
+// speed; the watchdog drops such a connection and resumes on a fresh one.
+type speedWatch struct {
+	enabled    bool
+	reconnects int
+	best       float64 // best bytes/s seen over a window, across attempts
+}
+
+// watchSpeed samples got every second. When the speed over the last window falls well
+// below what this download has shown it can do (or below slowFloor before that), it
+// stores a *slowError in *slow and calls cancel. It returns when ctx ends.
+func (w *speedWatch) watchSpeed(ctx context.Context, got *atomic.Int64, remaining int64, slow **slowError, cancel func()) {
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	samples := []int64{got.Load()}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		n := got.Load()
+		samples = append(samples, n)
+		k := int(speedWindow / time.Second)
+		if len(samples) <= k {
+			continue
+		}
+		speed := float64(n-samples[len(samples)-1-k]) / speedWindow.Seconds()
+		if speed > w.best {
+			w.best = speed
+		}
+		left := remaining - n
+		if remaining >= 0 && (left < 1<<20 || (speed > 0 && float64(left)/speed < 5)) {
+			continue // nearly done: not worth a new connection
+		}
+		limit := float64(slowFloor)
+		if w.best/6 > limit {
+			limit = w.best / 6
+		}
+		if speed < limit {
+			*slow = &slowError{speed: speed}
+			cancel()
+			return
+		}
+	}
+}
+
+type countWriter struct{ n *atomic.Int64 }
+
+func (c countWriter) Write(b []byte) (int, error) { c.n.Add(int64(len(b))); return len(b), nil }
+
+func downloadOnce(ctx context.Context, url, part string, o downloadOpts, logf func(string), watch *speedWatch) error {
 	var have int64
 	if st, err := os.Stat(part); err == nil {
 		have = st.Size()
 	}
-	req, err := newRequest(ctx, http.MethodGet, url)
+	actx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	req, err := newRequest(actx, http.MethodGet, url)
 	if err != nil {
 		return &permanentError{err}
 	}
@@ -222,9 +318,26 @@ func downloadOnce(ctx context.Context, url, part string, o downloadOpts, logf fu
 		return &permanentError{err}
 	}
 	pw := &progressWriter{done: have, total: total, log: logf, progress: o.progress}
-	_, err = io.Copy(io.MultiWriter(f, pw), resp.Body)
+	var got atomic.Int64
+	var slow *slowError
+	var wg sync.WaitGroup
+	resumable := resp.StatusCode == http.StatusPartialContent || strings.EqualFold(resp.Header.Get("Accept-Ranges"), "bytes")
+	if watch != nil && watch.enabled && resumable {
+		remaining := int64(-1)
+		if total >= 0 {
+			remaining = total - have
+		}
+		wg.Add(1)
+		go func() { defer wg.Done(); watch.watchSpeed(actx, &got, remaining, &slow, cancel) }()
+	}
+	_, err = io.Copy(io.MultiWriter(f, pw, countWriter{&got}), resp.Body)
+	cancel()
+	wg.Wait()
 	cerr := f.Close()
 	if err != nil {
+		if slow != nil && ctx.Err() == nil {
+			return slow
+		}
 		return err
 	}
 	if cerr != nil {
@@ -247,6 +360,12 @@ type progressWriter struct {
 
 func (p *progressWriter) Write(b []byte) (int, error) {
 	p.done += int64(len(b))
+	p.report()
+	return len(b), nil
+}
+
+// report publishes progress and logs a line at most every 10% (or every 5s when slow).
+func (p *progressWriter) report() {
 	if p.total > 0 {
 		frac := float64(p.done) / float64(p.total)
 		if p.progress != nil {
@@ -262,7 +381,6 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 		p.lastLog = time.Now()
 		p.log(fmt.Sprintf("Downloaded %s", humanBytes(p.done)))
 	}
-	return len(b), nil
 }
 
 func (p *progressWriter) finish() {
