@@ -44,7 +44,7 @@ export function AboutSection() {
           <Logo size={48} />
           <div className="min-w-0 flex-1">
             <div className="text-lg font-bold">HostDeck</div>
-            <div className="text-[13px] text-muted">{t('Self-hosted game server manager. One-time purchase, free updates.')}</div>
+            <div className="text-[13px] text-muted">{t('Self-hosted game server manager. Free, no subscription.')}</div>
           </div>
           {sys && (
             <Button size="sm" icon={<Copy className="size-3.5" />} onClick={async () => (await copyText(report)) && toast.success(t('System info copied'), t('Paste it into a support request.'))}>

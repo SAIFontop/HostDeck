@@ -3,7 +3,7 @@
 Self-hosted game server manager. One binary, one command to install, a professional web panel to
 install, run, monitor, back up and update any game server on your own machine (Windows or Linux).
 
-One-time purchase. No subscription. Works offline after activation.
+Free and open. No account, no subscription, no telemetry. Works fully offline.
 
 ## Layout
 

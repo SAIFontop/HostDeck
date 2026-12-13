@@ -2,7 +2,7 @@
 
 ## Product
 - Software the customer installs on **their own** machine (PC, VPS or dedicated). We host nothing.
-- **One price: $5, one-time.** Free updates. License key activates once, then works offline.
+- **Free.** No account, no license key, no subscription. Works fully offline.
 - English UI (i18n-ready). Not tied to any single game.
 - One binary (Go) with the web UI embedded. No Docker, no external database required.
 
