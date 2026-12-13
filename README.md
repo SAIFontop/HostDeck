@@ -42,6 +42,8 @@ irm https://raw.githubusercontent.com/SAIFontop/HostDeck/main/installer/install.
 
 Then open **`http://YOUR-SERVER-IP:8420`**, create your owner account, and pick a game.
 
+**Just want to try it?** Download `hostdeck-windows-amd64.exe` from [Releases](https://github.com/SAIFontop/HostDeck/releases/latest) and double-click it. The panel opens in your browser; keep the window open while you use it. Windows may show *"Windows protected your PC"* because the file is not code-signed yet: click **More info → Run anyway**.
+
 The installer downloads the binary from [Releases](https://github.com/SAIFontop/HostDeck/releases/latest), checks its SHA256, registers it to start at boot and opens the panel port. Prefer doing it by hand? Download `hostdeck-<os>-<arch>` and run `hostdeck run`.
 
 ## ✨ Features

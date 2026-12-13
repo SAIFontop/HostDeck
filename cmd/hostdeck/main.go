@@ -38,10 +38,15 @@ Usage:
   hostdeck version                                   print the version
 `
 
+// openBrowser is set when HostDeck was started with no command (a double-click on Windows):
+// it then runs the panel with defaults and opens it in the browser.
+var openBrowser bool
+
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintf(os.Stderr, usage, config.Version)
-		os.Exit(2)
+		openBrowser = true
+		os.Args = append(os.Args, "run")
+		fmt.Printf("HostDeck %s - starting the panel. Keep this window open; close it to stop HostDeck.\n\n", config.Version)
 	}
 	var err error
 	switch os.Args[1] {
@@ -59,6 +64,7 @@ func main() {
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
+		pauseIfOwnWindow()
 		os.Exit(1)
 	}
 }
@@ -146,7 +152,12 @@ func cmdRun(args []string) error {
 	}
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.Serve(ln) }()
-	logger.Info("HostDeck panel ready", "url", "http://localhost"+portOf(cfg.Addr))
+	panelURL := "http://localhost" + portOf(cfg.Addr)
+	logger.Info("HostDeck panel ready", "url", panelURL)
+	if openBrowser {
+		fmt.Printf("\n  Panel: %s  (opening in your browser)\n\n", panelURL)
+		launchBrowser(panelURL)
+	}
 
 	mgr.AutoStart()
 
