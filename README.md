@@ -32,3 +32,7 @@ cd web; npm run dev                    # UI on http://localhost:5173 (proxies /a
 ```
 
 Data lives in `./data` in dev, and in `/var/lib/hostdeck` (Linux) or `C:\ProgramData\HostDeck` (Windows) when installed.
+
+## License
+
+[MIT](LICENSE)
