@@ -69,6 +69,31 @@ func Load(fsys fs.FS) ([]*Blueprint, error) {
 	return out, errors.Join(errs...)
 }
 
+// Merge returns base plus extra; an extra blueprint replaces a base one with the same id.
+// Order: base order (with replacements in place), then new extra ids in their own order.
+func Merge(base, extra []*Blueprint) []*Blueprint {
+	byID := make(map[string]*Blueprint, len(extra))
+	for _, b := range extra {
+		byID[b.ID] = b
+	}
+	out := make([]*Blueprint, 0, len(base)+len(extra))
+	used := map[string]bool{}
+	for _, b := range base {
+		if o, ok := byID[b.ID]; ok {
+			out = append(out, o)
+			used[b.ID] = true
+			continue
+		}
+		out = append(out, b)
+	}
+	for _, b := range extra {
+		if !used[b.ID] {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 // Parse decodes one blueprint strictly (unknown fields are errors) and validates it.
 func Parse(data []byte) (*Blueprint, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))

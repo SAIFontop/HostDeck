@@ -1,7 +1,7 @@
 #!/bin/sh
 # HostDeck installer for Linux (systemd).
 #
-#   curl -fsSL https://get.hostdeck.app/install.sh | sudo sh
+#   curl -fsSL https://raw.githubusercontent.com/SAIFontop/HostDeck/main/installer/install.sh | sudo sh
 #
 # Environment overrides:
 #   HOSTDECK_VERSION=1.2.3   install a specific release (default: latest)
@@ -10,7 +10,7 @@
 #   HOSTDECK_NO_FIREWALL=1   do not touch ufw / firewalld
 set -eu
 
-RELEASE_BASE="${HOSTDECK_RELEASE_BASE:-https://get.hostdeck.app}"
+RELEASE_BASE="${HOSTDECK_RELEASE_BASE:-https://github.com/SAIFontop/HostDeck/releases}"
 VERSION="${HOSTDECK_VERSION:-latest}"
 PORT="${HOSTDECK_PORT:-8420}"
 BIN=/usr/local/bin/hostdeck
@@ -22,7 +22,7 @@ say()  { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" -eq 0 ] || die "Run as root: curl -fsSL $RELEASE_BASE/install.sh | sudo sh"
+[ "$(id -u)" -eq 0 ] || die "Run as root: curl -fsSL https://raw.githubusercontent.com/SAIFontop/HostDeck/main/installer/install.sh | sudo sh"
 [ "$(uname -s)" = "Linux" ] || die "This installer is for Linux. On Windows use install.ps1."
 command -v systemctl >/dev/null 2>&1 || die "systemd is required."
 
@@ -45,10 +45,11 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 FILE="hostdeck-linux-$ARCH"
-URL="$RELEASE_BASE/$VERSION/$FILE"
+if [ "$VERSION" = latest ]; then DL="$RELEASE_BASE/latest/download"; else DL="$RELEASE_BASE/download/v${VERSION#v}"; fi
+URL="$DL/$FILE"
 say "Downloading HostDeck ($VERSION, linux/$ARCH)"
 fetch "$URL" "$TMP/$FILE" || die "Download failed: $URL"
-fetch "$RELEASE_BASE/$VERSION/SHA256SUMS" "$TMP/SHA256SUMS" || die "Could not download SHA256SUMS"
+fetch "$DL/SHA256SUMS" "$TMP/SHA256SUMS" || die "Could not download SHA256SUMS"
 
 say "Verifying SHA256"
 EXPECTED=$(awk -v f="$FILE" '{ name=$2; sub(/^\*/, "", name); if (name == f) print $1 }' "$TMP/SHA256SUMS")
@@ -100,7 +101,7 @@ say "Writing $UNIT"
 cat > "$UNIT" <<UNITEOF
 [Unit]
 Description=HostDeck game server manager
-Documentation=https://hostdeck.app
+Documentation=https://github.com/SAIFontop/HostDeck
 After=network-online.target
 Wants=network-online.target
 

@@ -386,3 +386,30 @@ export const blueprints: Blueprint[] = [
 ];
 // app_id must be set
 blueprints[blueprints.length - 1].variables[0].required = true;
+
+// Official artwork (mirrors image/imageFit in blueprints/*.yaml; the real backend proxies and caches it).
+const art: Record<string, [string, 'cover' | 'contain']> = {
+  '7-days-to-die': ['https://cdn.cloudflare.steamstatic.com/steam/apps/251570/header.jpg', 'cover'],
+  'ark-asa': ['https://cdn.cloudflare.steamstatic.com/steam/apps/2399830/header.jpg', 'cover'],
+  'cs2': ['https://cdn.cloudflare.steamstatic.com/steam/apps/730/header.jpg', 'cover'],
+  'enshrouded': ['https://cdn.cloudflare.steamstatic.com/steam/apps/1203620/header.jpg', 'cover'],
+  'fivem': ['https://cdn.cloudflare.steamstatic.com/steam/apps/271590/header.jpg', 'cover'],
+  'garrys-mod': ['https://cdn.cloudflare.steamstatic.com/steam/apps/4000/header.jpg', 'cover'],
+  'minecraft-bedrock': ['https://www.minecraft.net/content/dam/minecraftnet/franchise/logos/Homepage_Download-Launcher_Creeper-Logo_500x500.png', 'contain'],
+  'minecraft-fabric': ['https://fabricmc.net/assets/logo.png', 'contain'],
+  'minecraft-forge': ['https://files.minecraftforge.net/static/images/logo.svg', 'contain'],
+  'minecraft-paper': ['https://assets.papermc.io/brand/papermc_logo.512.png', 'contain'],
+  'minecraft-vanilla': ['https://www.minecraft.net/content/dam/minecraftnet/franchise/logos/Homepage_Download-Launcher_Creeper-Logo_500x500.png', 'contain'],
+  'palworld': ['https://cdn.cloudflare.steamstatic.com/steam/apps/1623730/header.jpg', 'cover'],
+  'project-zomboid': ['https://cdn.cloudflare.steamstatic.com/steam/apps/108600/header.jpg', 'cover'],
+  'redm': ['https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/header.jpg', 'cover'],
+  'rust': ['https://cdn.cloudflare.steamstatic.com/steam/apps/252490/header.jpg', 'cover'],
+  'satisfactory': ['https://cdn.cloudflare.steamstatic.com/steam/apps/526870/header.jpg', 'cover'],
+  'terraria-tmodloader': ['https://cdn.cloudflare.steamstatic.com/steam/apps/1281930/header.jpg', 'cover'],
+  'valheim': ['https://cdn.cloudflare.steamstatic.com/steam/apps/892970/header.jpg', 'cover'],
+  'velocity': ['https://assets.papermc.io/brand/velocity_logo_blue.min.svg', 'contain'],
+};
+for (const b of blueprints) {
+  const a = art[b.id];
+  if (a) { b.image = a[0]; b.imageFit = a[1]; }
+}

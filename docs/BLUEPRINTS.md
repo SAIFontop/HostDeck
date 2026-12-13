@@ -3,6 +3,8 @@
 A blueprint is one YAML file in `blueprints/` describing how to install, start, stop and update a game server.
 Go types live in `internal/blueprint/types.go` (the source of truth; this doc explains them).
 
+Official blueprints are embedded in the binary. Your own go in `<data dir>/blueprints/*.yaml` and load at startup; one with the same `id` as an official blueprint replaces it. Invalid files are logged and skipped.
+
 ```yaml
 id: minecraft-paper            # unique, [a-z0-9-]
 name: Minecraft (Paper)

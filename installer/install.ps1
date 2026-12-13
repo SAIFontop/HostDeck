@@ -1,7 +1,7 @@
 # HostDeck installer for Windows.
 #
 #   Run in an elevated PowerShell:
-#   irm https://get.hostdeck.app/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/SAIFontop/HostDeck/main/installer/install.ps1 | iex
 #
 # Optional environment variables: HOSTDECK_VERSION (default latest), HOSTDECK_PORT (default 8420),
 # HOSTDECK_NO_FIREWALL=1.
@@ -9,7 +9,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$ReleaseBase = if ($env:HOSTDECK_RELEASE_BASE) { $env:HOSTDECK_RELEASE_BASE } else { 'https://get.hostdeck.app' }
+$ReleaseBase = if ($env:HOSTDECK_RELEASE_BASE) { $env:HOSTDECK_RELEASE_BASE } else { 'https://github.com/SAIFontop/HostDeck/releases' }
 $Version     = if ($env:HOSTDECK_VERSION) { $env:HOSTDECK_VERSION } else { 'latest' }
 $Port        = if ($env:HOSTDECK_PORT) { [int]$env:HOSTDECK_PORT } else { 8420 }
 $InstallDir  = Join-Path $env:ProgramFiles 'HostDeck'
@@ -36,8 +36,9 @@ $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("hostdeck-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Force $Tmp | Out-Null
 try {
     Say "Downloading HostDeck ($Version, windows/amd64)"
-    Invoke-WebRequest -UseBasicParsing -Uri "$ReleaseBase/$Version/$File" -OutFile (Join-Path $Tmp $File)
-    Invoke-WebRequest -UseBasicParsing -Uri "$ReleaseBase/$Version/SHA256SUMS" -OutFile (Join-Path $Tmp 'SHA256SUMS')
+    $Dl = if ($Version -eq 'latest') { "$ReleaseBase/latest/download" } else { "$ReleaseBase/download/v$($Version.TrimStart('v'))" }
+    Invoke-WebRequest -UseBasicParsing -Uri "$Dl/$File" -OutFile (Join-Path $Tmp $File)
+    Invoke-WebRequest -UseBasicParsing -Uri "$Dl/SHA256SUMS" -OutFile (Join-Path $Tmp 'SHA256SUMS')
 
     Say 'Verifying SHA256'
     $expected = $null

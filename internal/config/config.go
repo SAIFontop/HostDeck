@@ -39,9 +39,12 @@ func (c Config) CacheDir() string   { return filepath.Join(c.DataDir, "cache") }
 func (c Config) LogsDir() string    { return filepath.Join(c.DataDir, "logs") }
 func (c Config) BackupsDir() string { return filepath.Join(c.DataDir, "backups") }
 
+// BlueprintsDir holds user blueprints (*.yaml) loaded next to the built-in ones.
+func (c Config) BlueprintsDir() string { return filepath.Join(c.DataDir, "blueprints") }
+
 // EnsureDirs creates the data dir layout.
 func (c Config) EnsureDirs() error {
-	for _, d := range []string{c.DataDir, c.ServersDir(), c.CacheDir(), c.LogsDir(), c.BackupsDir()} {
+	for _, d := range []string{c.DataDir, c.ServersDir(), c.CacheDir(), c.LogsDir(), c.BackupsDir(), c.BlueprintsDir()} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
 			return err
 		}

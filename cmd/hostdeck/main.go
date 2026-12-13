@@ -102,7 +102,12 @@ func cmdRun(args []string) error {
 	if err != nil {
 		logger.Error("loading blueprints", "err", err)
 	}
-	logger.Info("blueprints loaded", "count", len(bps))
+	custom, err := blueprint.Load(os.DirFS(cfg.BlueprintsDir()))
+	if err != nil {
+		logger.Error("loading custom blueprints", "dir", cfg.BlueprintsDir(), "err", err)
+	}
+	bps = blueprint.Merge(bps, custom)
+	logger.Info("blueprints loaded", "count", len(bps), "custom", len(custom))
 
 	hub := events.NewHub()
 	backups := backup.NewService(database, cfg.BackupsDir(), logger)

@@ -20,7 +20,7 @@ import (
 )
 
 // UserAgent is sent with every request (PaperMC and others ask for an identifying UA).
-var UserAgent = "HostDeck/1.0 (+https://hostdeck.app)"
+var UserAgent = "HostDeck/1.0 (+https://github.com/SAIFontop/HostDeck)"
 
 const browserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 HostDeck/1.0"
 
