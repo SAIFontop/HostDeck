@@ -1,0 +1,104 @@
+id: redm
+name: RedM (Red Dead Redemption 2)
+category: cfx
+description: Red Dead Redemption 2 multiplayer server (Cfx.re FXServer). txAdmin mode gives you txAdmin's web panel and recipe deployer; standalone runs a plain server.cfg.
+icon: redm
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  minMemoryMB: 2048
+  recommendedMemoryMB: 6144
+variables:
+  - { key: mode, label: Mode, type: select, default: txadmin, options: [txadmin, standalone], description: "txadmin: open txAdmin on its port to finish setup (PIN shown in the console). standalone: start straight from server-data/server.cfg." }
+  - { key: artifact, label: Server artifact, type: select, default: recommended, optionsFrom: cfx-artifacts }
+  - { key: server_name, label: Server name, type: text, default: "HostDeck RedM Server" }
+  - { key: max_clients, label: Max players, type: number, default: "48" }
+agreements:
+  - id: cfx_terms
+    label: I accept the Cfx.re Platform License Agreement and Terms of Service
+    url: https://fivem.net/terms
+    required: true
+keys:
+  - id: cfx_license
+    label: Cfx.re server license key
+    url: https://portal.cfx.re/servers/registration-keys
+    required: true
+    pattern: '^cfxk_[A-Za-z0-9_]+$'
+    placeholder: cfxk_xxxxxxxxxxxxxxxxxxxx_xxxxxx
+    description: Free. Sign in at portal.cfx.re, open Servers → Registration keys and generate one for this server's IP.
+ports:
+  - { name: game, default: 30120, protocol: both }
+  - { name: txadmin, default: 40120, protocol: tcp }
+install:
+  - download: { url: "{{ .cfx_artifact_url }}", to: 'artifacts/{{ if eq .os "windows" }}server.zip{{ else }}fx.tar.xz{{ end }}' }
+  - extract: { file: 'artifacts/{{ if eq .os "windows" }}server.zip{{ else }}fx.tar.xz{{ end }}', to: artifacts, delete: true }
+  - download: { url: "https://github.com/citizenfx/cfx-server-data/archive/refs/heads/master.zip", to: server-data.zip }
+  - extract: { file: server-data.zip, to: server-data, strip: 1, delete: true }
+  - file:
+      path: server-data/server.cfg
+      overwrite: false
+      content: |
+        # RedM server configuration (created by HostDeck)
+        # Docs: https://docs.fivem.net/docs/server-manual/setting-up-a-server/
+        endpoint_add_tcp "0.0.0.0:30120"
+        endpoint_add_udp "0.0.0.0:30120"
+
+        ensure mapmanager
+        ensure chat
+        ensure spawnmanager
+        ensure sessionmanager-rdr3
+        ensure redm-map-one
+        ensure hardcap
+
+        sv_scriptHookAllowed 0
+        set onesync on
+        set gamename rdr3
+        sv_enforceGameBuild 1491
+        sets tags "default"
+        sets locale "en-US"
+        sv_hostname "RedM server"
+        sets sv_projectName "RedM server"
+        sets sv_projectDesc "Hosted with HostDeck"
+        sv_maxclients 48
+        set steam_webApiKey ""
+        sv_licenseKey "changeme"
+  - set:
+      path: server-data/server.cfg
+      format: cfg
+      values:
+        "!endpoint_add_tcp": "0.0.0.0:{{ .port_game }}"
+        "!endpoint_add_udp": "0.0.0.0:{{ .port_game }}"
+        sv_hostname: "{{ .server_name }}"
+        sv_projectName: "{{ .server_name }}"
+        sv_maxclients: "{{ .max_clients }}"
+        sv_licenseKey: "{{ .key_cfx_license }}"
+start:
+  linux:
+    exe: artifacts/run.sh
+    args: ['+set', 'gamename', 'rdr3', '{{ if eq .mode "standalone" }}+exec{{ end }}', '{{ if eq .mode "standalone" }}server.cfg{{ end }}', '{{ if eq .mode "standalone" }}+set{{ end }}', '{{ if eq .mode "standalone" }}sv_licenseKey{{ end }}', '{{ if eq .mode "standalone" }}{{ .key_cfx_license }}{{ end }}']
+  windows:
+    exe: artifacts/FXServer.exe
+    args: ['+set', 'gamename', 'rdr3', '{{ if eq .mode "standalone" }}+exec{{ end }}', '{{ if eq .mode "standalone" }}server.cfg{{ end }}', '{{ if eq .mode "standalone" }}+set{{ end }}', '{{ if eq .mode "standalone" }}sv_licenseKey{{ end }}', '{{ if eq .mode "standalone" }}{{ .key_cfx_license }}{{ end }}']
+  dir: '{{ if eq .mode "standalone" }}server-data{{ end }}'
+  env:
+    TXHOST_DATA_PATH: "{{ .server_dir }}/txData"
+    TXHOST_TXA_PORT: "{{ .port_txadmin }}"
+    TXHOST_FXS_PORT: "{{ .port_game }}"
+    TXHOST_GAME_NAME: redm
+    TXHOST_MAX_SLOTS: "{{ .max_clients }}"
+    TXHOST_DEFAULT_CFXKEY: "{{ .key_cfx_license }}"
+    TXHOST_PROVIDER_NAME: HostDeck
+  readyPattern: '(?i)(license key authentication succeeded|All ready!|txAdmin.*is (now )?(ready|running)|Started resource sessionmanager-rdr3)'
+stop: { command: "", timeoutSec: 30 }   # Ctrl-C / SIGINT: txAdmin ignores console "quit"
+update:
+  steps:
+    - download: { url: "{{ .cfx_artifact_url }}", to: 'artifacts.new/{{ if eq .os "windows" }}server.zip{{ else }}fx.tar.xz{{ end }}' }
+    - run: { linux: "rm -rf artifacts", windows: "if exist artifacts rmdir /S /Q artifacts" }
+    - extract: { file: 'artifacts.new/{{ if eq .os "windows" }}server.zip{{ else }}fx.tar.xz{{ end }}', to: artifacts, delete: true }
+    - run: { linux: "rm -rf artifacts.new", windows: "rmdir /S /Q artifacts.new" }
+  preserve: [server-data, txData]
+backup:
+  include: [server-data, txData, .hostdeck]
+  exclude: [cache, "server-data/cache", "txData/*/cache", "*.log"]

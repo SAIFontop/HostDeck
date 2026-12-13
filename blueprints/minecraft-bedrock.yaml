@@ -1,0 +1,63 @@
+id: minecraft-bedrock
+name: Minecraft (Bedrock)
+category: minecraft
+description: Official Bedrock Dedicated Server for Windows 10/11, consoles, phones and tablets (crossplay).
+icon: minecraft-bedrock
+image: https://www.minecraft.net/content/dam/minecraftnet/franchise/logos/Homepage_Download-Launcher_Creeper-Logo_500x500.png
+imageFit: contain
+os: [linux, windows]
+requirements:
+  runtime: none
+  minMemoryMB: 1024
+  recommendedMemoryMB: 2048
+variables:
+  - { key: server_name, label: Server name, type: text, default: "HostDeck Bedrock" }
+  - { key: max_players, label: Max players, type: number, default: "10" }
+  - { key: gamemode, label: Game mode, type: select, default: survival, options: [survival, creative, adventure] }
+  - { key: difficulty, label: Difficulty, type: select, default: easy, options: [peaceful, easy, normal, hard] }
+  - { key: level_seed, label: World seed, type: text, default: "" }
+  - { key: online_mode, label: Require Xbox Live sign-in, type: boolean, default: "true" }
+agreements:
+  - id: minecraft_eula
+    label: I accept the Minecraft End User License Agreement
+    url: https://aka.ms/MinecraftEULA
+    required: true
+  - id: microsoft_privacy
+    label: I accept the Microsoft Privacy Policy
+    url: https://go.microsoft.com/fwlink/?LinkId=521839
+    required: true
+ports:
+  - { name: game, default: 19132, protocol: udp }
+  - { name: game_v6, default: 19133, protocol: udp }
+install:
+  - download: { url: "{{ .bedrock_url }}", to: bedrock-server.zip }
+  - extract: { file: bedrock-server.zip, to: ., delete: true }
+  - set:
+      path: server.properties
+      format: properties
+      values:
+        server-name: "{{ .server_name }}"
+        server-port: "{{ .port_game }}"
+        server-portv6: "{{ .port_game_v6 }}"
+        max-players: "{{ .max_players }}"
+        gamemode: "{{ .gamemode }}"
+        difficulty: "{{ .difficulty }}"
+        level-seed: "{{ .level_seed }}"
+        online-mode: "{{ .online_mode }}"
+start:
+  linux:   { exe: bedrock_server, args: [] }
+  windows: { exe: bedrock_server.exe, args: [] }
+  env:
+    LD_LIBRARY_PATH: "{{ .server_dir }}"
+  readyPattern: 'Server started\.'
+  playersPattern: 'There are (\d+)/(\d+) players online'
+  listCommand: list
+stop: { command: stop, timeoutSec: 30 }
+update:
+  steps:
+    - download: { url: "{{ .bedrock_url }}", to: bedrock-server.zip }
+    - extract: { file: bedrock-server.zip, to: ., delete: true }
+  preserve: [worlds, server.properties, permissions.json, allowlist.json, whitelist.json, development_behavior_packs, development_resource_packs, config]
+backup:
+  include: [worlds, server.properties, permissions.json, allowlist.json, development_behavior_packs, development_resource_packs, config, .hostdeck]
+  exclude: []

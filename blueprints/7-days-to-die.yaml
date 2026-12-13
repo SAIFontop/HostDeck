@@ -1,0 +1,60 @@
+id: 7-days-to-die
+name: 7 Days to Die
+category: steam
+description: 7 Days to Die dedicated server (SteamCMD app 294420). Uses the game port and the next two.
+icon: 7-days-to-die
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/251570/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 8192
+  recommendedMemoryMB: 12288
+variables:
+  - { key: server_name, label: Server name, type: text, default: "HostDeck 7DTD" }
+  - { key: password, label: Join password, type: password, default: "" }
+  - { key: max_players, label: Max players, type: number, default: "8" }
+  - { key: world, label: World, type: select, default: Navezgane, options: [Navezgane, RWG] }
+  - { key: world_seed, label: Random world seed (RWG), type: text, default: "hostdeck" }
+  - { key: game_name, label: Save name, type: text, default: "MyGame" }
+  - { key: eac, label: EasyAntiCheat, type: boolean, default: "true" }
+ports:
+  - { name: game, default: 26900, protocol: both }
+  - { name: aux1, default: 26901, protocol: udp }
+  - { name: aux2, default: 26902, protocol: udp }
+install:
+  - steamcmd: { app: "294420" }
+  - set: &sdtdset
+      path: serverconfig.xml
+      format: xml-property
+      values:
+        ServerName: "{{ .server_name }}"
+        ServerPassword: "{{ .password }}"
+        ServerPort: "{{ .port_game }}"
+        ServerMaxPlayerCount: "{{ .max_players }}"
+        GameWorld: "{{ .world }}"
+        WorldGenSeed: "{{ .world_seed }}"
+        GameName: "{{ .game_name }}"
+        EACEnabled: "{{ .eac }}"
+        UserDataFolder: "{{ .server_dir }}/UserData"
+        TelnetEnabled: "true"
+        TelnetPort: "8081"
+start:
+  linux:
+    exe: 7DaysToDieServer.x86_64
+    args: &sdtdargs ["-quit", "-batchmode", "-nographics", "-dedicated", "-configfile=serverconfig.xml", "-logfile", "-"]
+  windows:
+    exe: 7DaysToDieServer.exe
+    args: *sdtdargs
+  env:
+    LD_LIBRARY_PATH: "{{ .server_dir }}"
+  readyPattern: '(?i)(StartGame done|GameServer\.LogOn successful)'
+stop: { command: "", timeoutSec: 60 }
+update:
+  steps:
+    - steamcmd: { app: "294420" }
+  preserve: [serverconfig.xml, UserData, Mods]
+backup:
+  include: [serverconfig.xml, UserData, Mods, .hostdeck]
+  exclude: []

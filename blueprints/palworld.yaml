@@ -1,0 +1,49 @@
+id: palworld
+name: Palworld
+category: steam
+description: Palworld dedicated server (SteamCMD app 2394010). Game settings live in Pal/Saved/Config/*/PalWorldSettings.ini.
+icon: palworld
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/1623730/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 8192
+  recommendedMemoryMB: 16384
+variables:
+  - { key: max_players, label: Max players, type: number, default: "32" }
+  - { key: community, label: List in the community server browser, type: boolean, default: "false" }
+ports:
+  - { name: game, default: 8211, protocol: udp }
+  - { name: query, default: 27015, protocol: udp }
+install:
+  - steamcmd: { app: "2394010" }
+  - run:
+      linux: 'mkdir -p "$HOME/.steam/sdk64" && cp -f "{{ .steamcmd_dir }}/linux64/steamclient.so" "$HOME/.steam/sdk64/steamclient.so"'
+      windows: ""
+start:
+  linux:
+    exe: Pal/Binaries/Linux/PalServer-Linux-Shipping
+    args: &palargs
+      - Pal
+      - "-port={{ .port_game }}"
+      - "-queryport={{ .port_query }}"
+      - "-players={{ .max_players }}"
+      - -useperfthreads
+      - -NoAsyncLoadingThread
+      - -UseMultithreadForDS
+      - -logformat=text
+      - '{{ if bool .community }}-publiclobby{{ end }}'
+  windows:
+    exe: Pal/Binaries/Win64/PalServer-Win64-Shipping-Cmd.exe
+    args: *palargs
+  readyPattern: '(?i)Running Palworld dedicated server on'
+stop: { command: "", timeoutSec: 60 }
+update:
+  steps:
+    - steamcmd: { app: "2394010" }
+  preserve: [Pal/Saved]
+backup:
+  include: [Pal/Saved, .hostdeck]
+  exclude: [Pal/Saved/Logs, Pal/Saved/Crashes]

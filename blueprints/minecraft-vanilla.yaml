@@ -1,0 +1,56 @@
+id: minecraft-vanilla
+name: Minecraft (Vanilla)
+category: minecraft
+description: The official Minecraft Java Edition server from Mojang.
+icon: minecraft
+image: https://www.minecraft.net/content/dam/minecraftnet/franchise/logos/Homepage_Download-Launcher_Creeper-Logo_500x500.png
+imageFit: contain
+os: [linux, windows]
+requirements:
+  runtime: java
+  javaVersion: "{{ javaFor .mc_version }}"
+  minMemoryMB: 1024
+  recommendedMemoryMB: 4096
+variables:
+  - { key: version, label: Version, type: select, default: latest, optionsFrom: vanilla, description: "'latest' installs the newest release; updates keep the installed version." }
+  - { key: max_players, label: Max players, type: number, default: "20" }
+  - { key: motd, label: Message of the day, type: text, default: "A HostDeck server" }
+  - { key: gamemode, label: Game mode, type: select, default: survival, options: [survival, creative, adventure, spectator] }
+  - { key: difficulty, label: Difficulty, type: select, default: easy, options: [peaceful, easy, normal, hard] }
+  - { key: online_mode, label: Online mode (verify Minecraft accounts), type: boolean, default: "true" }
+  - { key: level_seed, label: World seed, type: text, default: "" }
+agreements:
+  - id: minecraft_eula
+    label: I accept the Minecraft EULA
+    url: https://aka.ms/MinecraftEULA
+    required: true
+    write: { file: eula.txt, content: "eula=true\n" }
+ports:
+  - { name: game, default: 25565, protocol: tcp }
+install:
+  - download: { url: "{{ .vanilla_url }}", to: server.jar, sha1: "{{ .vanilla_sha1 }}" }
+  - set:
+      path: server.properties
+      format: properties
+      values:
+        server-port: "{{ .port_game }}"
+        max-players: "{{ .max_players }}"
+        motd: "{{ .motd }}"
+        gamemode: "{{ .gamemode }}"
+        difficulty: "{{ .difficulty }}"
+        online-mode: "{{ .online_mode }}"
+        level-seed: "{{ .level_seed }}"
+start:
+  linux:   { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-jar", "server.jar", "nogui"] }
+  windows: { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-jar", "server.jar", "nogui"] }
+  readyPattern: 'Done \([0-9.,]+s\)! For help'
+  playersPattern: 'There are (\d+) of a max of (\d+) players'
+  listCommand: list
+stop: { command: stop, timeoutSec: 60 }
+update:
+  steps:
+    - download: { url: "{{ .vanilla_url }}", to: server.jar, sha1: "{{ .vanilla_sha1 }}" }
+  preserve: [world, server.properties, ops.json, whitelist.json, banned-players.json, banned-ips.json]
+backup:
+  include: ["*"]
+  exclude: [logs, libraries, versions, crash-reports]

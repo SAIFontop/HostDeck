@@ -1,0 +1,64 @@
+id: minecraft-forge
+name: Minecraft (Forge)
+category: minecraft
+description: Modded Minecraft server with Minecraft Forge (1.17 and newer). Put mods in the mods folder.
+icon: minecraft
+image: https://files.minecraftforge.net/static/images/logo.svg
+imageFit: contain
+os: [linux, windows]
+requirements:
+  runtime: java
+  javaVersion: "{{ javaFor .mc_version }}"
+  minMemoryMB: 3072
+  recommendedMemoryMB: 8192
+variables:
+  - { key: version, label: Minecraft version, type: select, default: latest, optionsFrom: forge, description: Uses the recommended Forge build for that version (or the latest if none is recommended). }
+  - { key: max_players, label: Max players, type: number, default: "20" }
+  - { key: motd, label: Message of the day, type: text, default: "A HostDeck server" }
+  - { key: online_mode, label: Online mode (verify Minecraft accounts), type: boolean, default: "true" }
+agreements:
+  - id: minecraft_eula
+    label: I accept the Minecraft EULA
+    url: https://aka.ms/MinecraftEULA
+    required: true
+    write: { file: eula.txt, content: "eula=true\n" }
+ports:
+  - { name: game, default: 25565, protocol: tcp }
+install:
+  - download: { url: "{{ .forge_installer_url }}", to: forge-installer.jar }
+  - run:
+      linux: '"{{ .java }}" -jar forge-installer.jar --installServer'
+      windows: '"{{ .java }}" -jar forge-installer.jar --installServer'
+  # run.bat ends with "pause", which would block a clean stop: keep a copy without it.
+  - run:
+      linux: 'rm -f forge-installer.jar forge-installer.jar.log && chmod +x run.sh'
+      windows: 'findstr /V /I /B /C:"pause" run.bat > hostdeck-run.bat && del /Q forge-installer.jar forge-installer.jar.log 2>nul & exit /b 0'
+  - set:
+      path: server.properties
+      format: properties
+      values:
+        server-port: "{{ .port_game }}"
+        max-players: "{{ .max_players }}"
+        motd: "{{ .motd }}"
+        online-mode: "{{ .online_mode }}"
+start:
+  linux:   { exe: bash, args: ["run.sh", "nogui"] }
+  windows: { exe: cmd.exe, args: ["/c", ".\\hostdeck-run.bat", "nogui"] }
+  env:
+    PATH: '{{ .java_bin }}{{ .path_list_sep }}{{ env "PATH" }}'
+    JAVA_HOME: "{{ .java_home }}"
+    JDK_JAVA_OPTIONS: "-Xms{{ .mem_half }}M -Xmx{{ .mem }}M"
+  readyPattern: 'Done \([0-9.,]+s\)! For help'
+  playersPattern: 'There are (\d+) of a max of (\d+) players'
+  listCommand: list
+stop: { command: stop, timeoutSec: 90 }
+update:
+  steps:
+    - download: { url: "{{ .forge_installer_url }}", to: forge-installer.jar }
+    - run:
+        linux: '"{{ .java }}" -jar forge-installer.jar --installServer && rm -f forge-installer.jar forge-installer.jar.log && chmod +x run.sh'
+        windows: '"{{ .java }}" -jar forge-installer.jar --installServer && findstr /V /I /B /C:"pause" run.bat > hostdeck-run.bat && del /Q forge-installer.jar forge-installer.jar.log 2>nul & exit /b 0'
+  preserve: [world, mods, config, defaultconfigs, server.properties, user_jvm_args.txt, ops.json, whitelist.json, banned-players.json, banned-ips.json]
+backup:
+  include: ["*"]
+  exclude: [logs, libraries, crash-reports]

@@ -1,0 +1,36 @@
+id: satisfactory
+name: Satisfactory
+category: steam
+description: Satisfactory dedicated server (SteamCMD app 1690800). Claim and configure it from the game's Server Manager.
+icon: satisfactory
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/526870/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 12288
+  recommendedMemoryMB: 16384
+variables:
+  - { key: branch, label: Steam branch, type: select, default: public, options: [public, experimental] }
+ports:
+  - { name: game, default: 7777, protocol: both }
+  - { name: reliable, default: 8888, protocol: tcp }
+install:
+  - steamcmd: { app: "1690800", beta: '{{ if ne .branch "public" }}{{ .branch }}{{ end }}' }
+start:
+  linux:
+    exe: Engine/Binaries/Linux/FactoryServer-Linux-Shipping
+    args: &sfargs ["FactoryGame", "-log", "-unattended", "-Port={{ .port_game }}", "-ReliablePort={{ .port_reliable }}"]
+  windows:
+    exe: Engine/Binaries/Win64/FactoryServer-Win64-Shipping-Cmd.exe
+    args: *sfargs
+  readyPattern: '(?i)(Engine is initialized|Created socket for bind address)'
+stop: { command: "", timeoutSec: 90 }
+update:
+  steps:
+    - steamcmd: { app: "1690800", beta: '{{ if ne .branch "public" }}{{ .branch }}{{ end }}' }
+  preserve: [FactoryGame/Saved]
+backup:
+  include: [FactoryGame/Saved, .hostdeck]
+  exclude: [FactoryGame/Saved/Logs, FactoryGame/Saved/Crashes]

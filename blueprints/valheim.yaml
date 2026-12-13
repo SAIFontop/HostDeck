@@ -1,0 +1,58 @@
+id: valheim
+name: Valheim
+category: steam
+description: Valheim dedicated server (SteamCMD app 896660). Uses the game port and the next one (query).
+icon: valheim
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/892970/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 2048
+  recommendedMemoryMB: 4096
+variables:
+  - { key: server_name, label: Server name, type: text, default: "HostDeck Valheim" }
+  - { key: world, label: World name, type: text, default: "Dedicated" }
+  - { key: password, label: Password, type: password, default: "", required: true, description: "At least 5 characters, and not part of the server name." }
+  - { key: public, label: List in the server browser, type: boolean, default: "true" }
+  - { key: crossplay, label: Crossplay (Xbox / Game Pass players), type: boolean, default: "false" }
+ports:
+  - { name: game, default: 2456, protocol: udp }
+  - { name: query, default: 2457, protocol: udp }
+install:
+  - steamcmd: { app: "896660" }
+start:
+  linux:
+    exe: valheim_server.x86_64
+    args: &valargs
+      - -nographics
+      - -batchmode
+      - -name
+      - "{{ .server_name }}"
+      - -port
+      - "{{ .port_game }}"
+      - -world
+      - "{{ .world }}"
+      - -password
+      - "{{ .password }}"
+      - -public
+      - '{{ if bool .public }}1{{ else }}0{{ end }}'
+      - -savedir
+      - "{{ .server_dir }}/saves"
+      - '{{ if bool .crossplay }}-crossplay{{ end }}'
+  windows:
+    exe: valheim_server.exe
+    args: *valargs
+  env:
+    SteamAppId: "892970"
+    LD_LIBRARY_PATH: "{{ .server_dir }}/linux64"
+  readyPattern: '(?i)Game server connected'
+stop: { command: "", timeoutSec: 60 }
+update:
+  steps:
+    - steamcmd: { app: "896660" }
+  preserve: [saves, BepInEx]
+backup:
+  include: [saves, BepInEx, .hostdeck]
+  exclude: []

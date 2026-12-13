@@ -1,0 +1,52 @@
+id: minecraft-fabric
+name: Minecraft (Fabric)
+category: minecraft
+description: Lightweight modded Minecraft server using the Fabric loader. Put mods in the mods folder.
+icon: minecraft
+image: https://fabricmc.net/assets/logo.png
+imageFit: contain
+os: [linux, windows]
+requirements:
+  runtime: java
+  javaVersion: "{{ javaFor .mc_version }}"
+  minMemoryMB: 2048
+  recommendedMemoryMB: 6144
+variables:
+  - { key: version, label: Minecraft version, type: select, default: latest, optionsFrom: fabric }
+  - { key: loader_version, label: Fabric loader version, type: text, default: latest }
+  - { key: max_players, label: Max players, type: number, default: "20" }
+  - { key: motd, label: Message of the day, type: text, default: "A HostDeck server" }
+  - { key: online_mode, label: Online mode (verify Minecraft accounts), type: boolean, default: "true" }
+agreements:
+  - id: minecraft_eula
+    label: I accept the Minecraft EULA
+    url: https://aka.ms/MinecraftEULA
+    required: true
+    write: { file: eula.txt, content: "eula=true\n" }
+ports:
+  - { name: game, default: 25565, protocol: tcp }
+install:
+  - download: { url: "{{ .fabric_url }}", to: fabric-server.jar }
+  - set:
+      path: server.properties
+      format: properties
+      values:
+        server-port: "{{ .port_game }}"
+        max-players: "{{ .max_players }}"
+        motd: "{{ .motd }}"
+        online-mode: "{{ .online_mode }}"
+  - file: { path: mods/README.txt, content: "Put Fabric mods (.jar) for Minecraft {{ .mc_version }} here, then restart the server.\n" }
+start:
+  linux:   { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-jar", "fabric-server.jar", "nogui"] }
+  windows: { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-jar", "fabric-server.jar", "nogui"] }
+  readyPattern: 'Done \([0-9.,]+s\)! For help'
+  playersPattern: 'There are (\d+) of a max of (\d+) players'
+  listCommand: list
+stop: { command: stop, timeoutSec: 60 }
+update:
+  steps:
+    - download: { url: "{{ .fabric_url }}", to: fabric-server.jar }
+  preserve: [world, mods, config, server.properties, ops.json, whitelist.json, banned-players.json, banned-ips.json]
+backup:
+  include: ["*"]
+  exclude: [logs, libraries, versions, .fabric, crash-reports]

@@ -1,0 +1,36 @@
+id: steamcmd-generic
+name: Any SteamCMD game
+category: steam
+description: Install any dedicated server SteamCMD can download anonymously, then tell HostDeck how to start it.
+icon: steam
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 1024
+  recommendedMemoryMB: 4096
+variables:
+  - { key: app_id, label: Steam app ID (dedicated server), type: text, default: "", required: true, description: "The server tool's app id, e.g. 896660 for Valheim. Look it up on steamdb.info." }
+  - { key: beta, label: Beta branch, type: text, default: "", description: Optional. }
+  - { key: exe, label: Start file, type: text, default: "", required: true, description: "Path inside the server folder, e.g. server.exe on Windows or server.x86_64 on Linux." }
+  - { key: args, label: Start arguments, type: text, default: "", description: 'Space separated; use quotes for spaces, e.g. -port 27015 -name "My server".' }
+ports:
+  - { name: game, default: 27015, protocol: both }
+install:
+  - steamcmd: { app: "{{ .app_id }}", beta: "{{ .beta }}" }
+start:
+  linux:
+    exe: "{{ .exe }}"
+    args: ["...{{ .args }}"]
+  windows:
+    exe: "{{ .exe }}"
+    args: ["...{{ .args }}"]
+  readyPattern: ""
+stop: { command: "", timeoutSec: 30 }
+update:
+  steps:
+    - steamcmd: { app: "{{ .app_id }}", beta: "{{ .beta }}" }
+  preserve: []
+backup:
+  include: ["*"]
+  exclude: []

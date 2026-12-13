@@ -1,0 +1,67 @@
+id: garrys-mod
+name: Garry's Mod
+category: steam
+description: Garry's Mod dedicated server (SteamCMD app 4020).
+icon: garrys-mod
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/4000/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 1024
+  recommendedMemoryMB: 4096
+variables:
+  - { key: hostname, label: Server name, type: text, default: "HostDeck Garry's Mod" }
+  - { key: gamemode, label: Gamemode, type: text, default: sandbox, description: "e.g. sandbox, terrortown, darkrp (installed in garrysmod/gamemodes)." }
+  - { key: map, label: Start map, type: text, default: gm_construct }
+  - { key: max_players, label: Max players, type: number, default: "16" }
+  - { key: workshop_collection, label: Workshop collection ID, type: text, default: "", description: Optional. Needs a Steam Web API key in the server config to download. }
+keys:
+  - id: steam_gslt_gmod
+    label: Steam Game Server Login Token (Garry's Mod, app 4000)
+    url: https://steamcommunity.com/dev/managegameservers
+    required: false
+    pattern: '^[A-Fa-f0-9]{32}$'
+    placeholder: 32 hex characters
+    description: Recommended for public servers (persistent server listing). Create it with App ID 4000.
+ports:
+  - { name: game, default: 27015, protocol: both }
+install:
+  - steamcmd: { app: "4020" }
+start:
+  linux:
+    exe: srcds_run
+    args: &gmodargs
+      - -console
+      - -game
+      - garrysmod
+      - -norestart
+      - -port
+      - "{{ .port_game }}"
+      - +maxplayers
+      - "{{ .max_players }}"
+      - +gamemode
+      - "{{ .gamemode }}"
+      - +map
+      - "{{ .map }}"
+      - +hostname
+      - "{{ .hostname }}"
+      - '{{ if .workshop_collection }}+host_workshop_collection{{ end }}'
+      - "{{ .workshop_collection }}"
+      - '{{ if .key_steam_gslt_gmod }}+sv_setsteamaccount{{ end }}'
+      - "{{ .key_steam_gslt_gmod }}"
+  windows:
+    exe: srcds.exe
+    args: *gmodargs
+  readyPattern: '(?i)(VAC secure mode is activated|Connection to Steam servers successful)'
+  playersPattern: 'players\s*:\s*(\d+)\s*\((\d+) max\)'
+  listCommand: status
+stop: { command: quit, timeoutSec: 30 }
+update:
+  steps:
+    - steamcmd: { app: "4020" }
+  preserve: [garrysmod/cfg/server.cfg, garrysmod/addons, garrysmod/data, garrysmod/sv.db]
+backup:
+  include: [garrysmod/cfg, garrysmod/addons, garrysmod/data, garrysmod/gamemodes, garrysmod/sv.db, .hostdeck]
+  exclude: []

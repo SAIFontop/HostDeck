@@ -1,0 +1,31 @@
+id: velocity
+name: Velocity (Minecraft proxy)
+category: minecraft
+description: Modern, fast Minecraft proxy to link several Paper/Fabric servers into one network.
+icon: velocity
+image: https://assets.papermc.io/brand/velocity_logo_blue.min.svg
+imageFit: contain
+os: [linux, windows]
+requirements:
+  runtime: java
+  javaVersion: "{{ javaFor .velocity_version }}"
+  minMemoryMB: 512
+  recommendedMemoryMB: 1024
+variables:
+  - { key: version, label: Velocity version, type: select, default: latest, optionsFrom: velocity }
+ports:
+  - { name: game, default: 25577, protocol: tcp }
+install:
+  - download: { url: "{{ .velocity_url }}", to: velocity.jar, sha256: "{{ .velocity_sha256 }}" }
+start:
+  linux:   { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-XX:G1HeapRegionSize=4M", "-XX:+UnlockExperimentalVMOptions", "-XX:+ParallelRefProcEnabled", "-XX:+AlwaysPreTouch", "-jar", "velocity.jar", "--port", "{{ .port_game }}"] }
+  windows: { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-XX:G1HeapRegionSize=4M", "-XX:+UnlockExperimentalVMOptions", "-XX:+ParallelRefProcEnabled", "-XX:+AlwaysPreTouch", "-jar", "velocity.jar", "--port", "{{ .port_game }}"] }
+  readyPattern: 'Done \([0-9.,]+s\)!'
+stop: { command: end, timeoutSec: 30 }
+update:
+  steps:
+    - download: { url: "{{ .velocity_url }}", to: velocity.jar, sha256: "{{ .velocity_sha256 }}" }
+  preserve: [velocity.toml, forwarding.secret, plugins]
+backup:
+  include: ["*"]
+  exclude: [logs]

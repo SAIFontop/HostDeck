@@ -1,0 +1,56 @@
+id: project-zomboid
+name: Project Zomboid
+category: steam
+description: Project Zomboid dedicated server (SteamCMD app 380870). Saves and settings are kept in the Zomboid folder.
+icon: project-zomboid
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/108600/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 4096
+  recommendedMemoryMB: 8192
+variables:
+  - { key: server_name, label: Server config name, type: text, default: "hostdeck", description: Name of the settings/save profile (letters and digits). }
+  - { key: admin_password, label: Admin password, type: password, default: "", required: true }
+  - { key: branch, label: Steam branch, type: select, default: public, options: [public, unstable], description: "unstable = Build 42 beta." }
+ports:
+  - { name: game, default: 16261, protocol: udp }
+  - { name: direct, default: 16262, protocol: udp }
+install:
+  - steamcmd: { app: "380870", beta: '{{ if ne .branch "public" }}{{ .branch }}{{ end }}' }
+  # StartServer64.bat ends with "pause" and only forwards two arguments: keep a fixed copy.
+  - run:
+      linux: 'chmod +x start-server.sh'
+      windows: >-
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "(Get-Content StartServer64.bat) | Where-Object { $_ -notmatch '^\s*pause' } | ForEach-Object { $_ -replace '%1 %2','%*' } | Set-Content -Encoding ASCII hostdeck-start.bat"
+start:
+  linux:
+    exe: start-server.sh
+    args: &pzargs
+      - "-cachedir={{ .server_dir }}/Zomboid"
+      - -servername
+      - "{{ .server_name }}"
+      - -adminpassword
+      - "{{ .admin_password }}"
+      - -port
+      - "{{ .port_game }}"
+      - -udpport
+      - "{{ .port_direct }}"
+  windows:
+    exe: cmd.exe
+    args: ["/c", ".\\hostdeck-start.bat", "-cachedir={{ .server_dir }}/Zomboid", "-servername", "{{ .server_name }}", "-adminpassword", "{{ .admin_password }}", "-port", "{{ .port_game }}", "-udpport", "{{ .port_direct }}"]
+  readyPattern: 'SERVER STARTED'
+stop: { command: quit, timeoutSec: 90 }
+update:
+  steps:
+    - steamcmd: { app: "380870", beta: '{{ if ne .branch "public" }}{{ .branch }}{{ end }}' }
+    - run:
+        linux: 'chmod +x start-server.sh'
+        windows: >-
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "(Get-Content StartServer64.bat) | Where-Object { $_ -notmatch '^\s*pause' } | ForEach-Object { $_ -replace '%1 %2','%*' } | Set-Content -Encoding ASCII hostdeck-start.bat"
+  preserve: [Zomboid]
+backup:
+  include: [Zomboid, .hostdeck]
+  exclude: [Zomboid/Logs, "Zomboid/*.txt"]

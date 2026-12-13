@@ -1,0 +1,77 @@
+id: cs2
+name: Counter-Strike 2
+category: steam
+description: Counter-Strike 2 dedicated server (SteamCMD app 730). Needs ~60 GB of disk.
+icon: cs2
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/730/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 2048
+  recommendedMemoryMB: 4096
+variables:
+  - { key: hostname, label: Server name, type: text, default: "HostDeck CS2 Server" }
+  - { key: game_mode, label: Game mode, type: select, default: competitive, options: [competitive, casual, wingman, deathmatch, armsrace] }
+  - { key: map, label: Start map, type: select, default: de_dust2, options: [de_dust2, de_mirage, de_inferno, de_nuke, de_overpass, de_vertigo, de_ancient, de_anubis, de_train, cs_office, cs_italy] }
+  - { key: max_players, label: Max players, type: number, default: "10" }
+  - { key: password, label: Join password, type: password, default: "", description: Leave empty for a public server. }
+  - { key: rcon_password, label: RCON password, type: password, default: "" }
+keys:
+  - id: steam_gslt
+    label: Steam Game Server Login Token (CS2, app 730)
+    url: https://steamcommunity.com/dev/managegameservers
+    required: false
+    pattern: '^[A-Fa-f0-9]{32}$'
+    placeholder: 32 hex characters
+    description: Required for a public internet server (without it only LAN players can join). Create one per server with App ID 730.
+ports:
+  - { name: game, default: 27015, protocol: both }
+  - { name: tv, default: 27020, protocol: udp }
+install:
+  - steamcmd: { app: "730" }
+  - run:
+      linux: 'mkdir -p "$HOME/.steam/sdk64" && cp -f "{{ .steamcmd_dir }}/linux64/steamclient.so" "$HOME/.steam/sdk64/steamclient.so"'
+      windows: ""
+start:
+  linux:
+    exe: game/cs2.sh
+    args: &cs2args
+      - -dedicated
+      - -console
+      - -usercon
+      - -port
+      - "{{ .port_game }}"
+      - +tv_port
+      - "{{ .port_tv }}"
+      - -maxplayers
+      - "{{ .max_players }}"
+      - +game_type
+      - '{{ if or (eq .game_mode "deathmatch") (eq .game_mode "armsrace") }}1{{ else }}0{{ end }}'
+      - +game_mode
+      - '{{ if eq .game_mode "competitive" }}1{{ else if eq .game_mode "wingman" }}2{{ else if eq .game_mode "deathmatch" }}2{{ else }}0{{ end }}'
+      - +map
+      - "{{ .map }}"
+      - +hostname
+      - "{{ .hostname }}"
+      - '{{ if .password }}+sv_password{{ end }}'
+      - "{{ .password }}"
+      - '{{ if .rcon_password }}+rcon_password{{ end }}'
+      - "{{ .rcon_password }}"
+      - '{{ if .key_steam_gslt }}+sv_setsteamaccount{{ end }}'
+      - "{{ .key_steam_gslt }}"
+  windows:
+    exe: game/bin/win64/cs2.exe
+    args: *cs2args
+  readyPattern: '(?i)(GC Connection established for server|Host activate: Loading|SV:\s+\d+ player server started)'
+  playersPattern: 'players\s*:\s*(\d+) humans?, \d+ bots? \((\d+) max\)'
+  listCommand: status
+stop: { command: quit, timeoutSec: 30 }
+update:
+  steps:
+    - steamcmd: { app: "730" }
+  preserve: [game/csgo/cfg/server.cfg, game/csgo/addons]
+backup:
+  include: [game/csgo/cfg, game/csgo/addons, .hostdeck]
+  exclude: []

@@ -1,0 +1,45 @@
+id: enshrouded
+name: Enshrouded
+category: steam
+description: Enshrouded dedicated server (SteamCMD app 2278520). Windows only. Passwords and roles are set in enshrouded_server.json (userGroups).
+icon: enshrouded
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/1203620/header.jpg
+imageFit: cover
+os: [windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 6144
+  recommendedMemoryMB: 16384
+variables:
+  - { key: server_name, label: Server name, type: text, default: "HostDeck Enshrouded" }
+  - { key: slots, label: Max players, type: number, default: "16", description: Up to 16. }
+ports:
+  - { name: game, default: 15636, protocol: udp }
+  - { name: query, default: 15637, protocol: udp }
+install:
+  - steamcmd: { app: "2278520" }
+  - set:
+      path: enshrouded_server.json
+      format: json
+      values:
+        name: "{{ .server_name }}"
+        saveDirectory: "./savegame"
+        logDirectory: "./logs"
+        ip: "0.0.0.0"
+        gamePort: "{{ .port_game }}"
+        queryPort: "{{ .port_query }}"
+        slotCount: "{{ .slots }}"
+start:
+  windows:
+    exe: enshrouded_server.exe
+    args: []
+  readyPattern: "(?i)HostOnline' \\(up\\)"
+stop: { command: "", timeoutSec: 60 }
+update:
+  steps:
+    - steamcmd: { app: "2278520" }
+  preserve: [savegame, enshrouded_server.json]
+backup:
+  include: [savegame, enshrouded_server.json, .hostdeck]
+  exclude: []

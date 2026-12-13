@@ -1,0 +1,75 @@
+id: rust
+name: Rust
+category: steam
+description: Rust dedicated server (SteamCMD app 258550) with RCON and Rust+ companion app support.
+icon: rust
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/252490/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 8192
+  recommendedMemoryMB: 12288
+variables:
+  - { key: hostname, label: Server name, type: text, default: "HostDeck Rust Server" }
+  - { key: description, label: Description, type: text, default: "Hosted with HostDeck" }
+  - { key: max_players, label: Max players, type: number, default: "50" }
+  - { key: world_size, label: World size, type: number, default: "3500", description: 1000 to 6000. }
+  - { key: seed, label: Map seed, type: number, default: "12345" }
+  - { key: rcon_password, label: RCON password, type: password, default: "", description: Leave empty to disable RCON. }
+ports:
+  - { name: game, default: 28015, protocol: udp }
+  - { name: query, default: 28017, protocol: udp }
+  - { name: rcon, default: 28016, protocol: tcp }
+  - { name: app, default: 28082, protocol: tcp }
+install:
+  - steamcmd: { app: "258550" }
+start:
+  linux:
+    exe: RustDedicated
+    args: &rustargs
+      - -batchmode
+      - -nographics
+      - -logfile
+      - "-"
+      - +server.port
+      - "{{ .port_game }}"
+      - +server.queryport
+      - "{{ .port_query }}"
+      - +app.port
+      - "{{ .port_app }}"
+      - +server.identity
+      - hostdeck
+      - +server.level
+      - Procedural Map
+      - +server.hostname
+      - "{{ .hostname }}"
+      - +server.description
+      - "{{ .description }}"
+      - +server.maxplayers
+      - "{{ .max_players }}"
+      - +server.worldsize
+      - "{{ .world_size }}"
+      - +server.seed
+      - "{{ .seed }}"
+      - '{{ if .rcon_password }}+rcon.port{{ end }}'
+      - '{{ if .rcon_password }}{{ .port_rcon }}{{ end }}'
+      - '{{ if .rcon_password }}+rcon.web{{ end }}'
+      - '{{ if .rcon_password }}1{{ end }}'
+      - '{{ if .rcon_password }}+rcon.password{{ end }}'
+      - "{{ .rcon_password }}"
+  windows:
+    exe: RustDedicated.exe
+    args: *rustargs
+  env:
+    LD_LIBRARY_PATH: "{{ .server_dir }}/RustDedicated_Data/Plugins/x86_64:{{ .server_dir }}/RustDedicated_Data/Plugins"
+  readyPattern: 'Server startup complete'
+stop: { command: quit, timeoutSec: 60 }
+update:
+  steps:
+    - steamcmd: { app: "258550" }
+  preserve: [server, oxide, carbon]
+backup:
+  include: [server, oxide, carbon, .hostdeck]
+  exclude: ["*.log"]

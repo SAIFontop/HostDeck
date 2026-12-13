@@ -1,0 +1,58 @@
+id: minecraft-paper
+name: Minecraft (Paper)
+category: minecraft
+description: High-performance Minecraft Java server with Bukkit/Spigot/Paper plugin support.
+icon: minecraft
+image: https://assets.papermc.io/brand/papermc_logo.512.png
+imageFit: contain
+os: [linux, windows]
+requirements:
+  runtime: java
+  javaVersion: "{{ javaFor .mc_version }}"
+  minMemoryMB: 1024
+  recommendedMemoryMB: 4096
+variables:
+  - { key: version, label: Version, type: select, default: latest, optionsFrom: papermc, description: "Minecraft version. 'latest' installs the newest stable release; updates then keep that version and only take newer Paper builds." }
+  - { key: max_players, label: Max players, type: number, default: "20" }
+  - { key: motd, label: Message of the day, type: text, default: "A HostDeck server" }
+  - { key: gamemode, label: Game mode, type: select, default: survival, options: [survival, creative, adventure, spectator] }
+  - { key: difficulty, label: Difficulty, type: select, default: easy, options: [peaceful, easy, normal, hard] }
+  - { key: online_mode, label: Online mode (verify Minecraft accounts), type: boolean, default: "true" }
+  - { key: view_distance, label: View distance, type: number, default: "10" }
+  - { key: level_seed, label: World seed, type: text, default: "", description: Leave empty for a random seed. }
+agreements:
+  - id: minecraft_eula
+    label: I accept the Minecraft EULA
+    url: https://aka.ms/MinecraftEULA
+    required: true
+    write: { file: eula.txt, content: "eula=true\n" }
+ports:
+  - { name: game, default: 25565, protocol: tcp }
+install:
+  - download: { url: "{{ .paper_url }}", to: server.jar, sha256: "{{ .paper_sha256 }}" }
+  - set:
+      path: server.properties
+      format: properties
+      values:
+        server-port: "{{ .port_game }}"
+        max-players: "{{ .max_players }}"
+        motd: "{{ .motd }}"
+        gamemode: "{{ .gamemode }}"
+        difficulty: "{{ .difficulty }}"
+        online-mode: "{{ .online_mode }}"
+        view-distance: "{{ .view_distance }}"
+        level-seed: "{{ .level_seed }}"
+start:
+  linux:   { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200", "-XX:+DisableExplicitGC", "-jar", "server.jar", "nogui"] }
+  windows: { exe: "{{ .java }}", args: ["-Xms{{ .mem_half }}M", "-Xmx{{ .mem }}M", "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200", "-XX:+DisableExplicitGC", "-jar", "server.jar", "nogui"] }
+  readyPattern: 'Done \([0-9.,]+s\)! For help'
+  playersPattern: 'There are (\d+) of a max of (\d+) players'
+  listCommand: list
+stop: { command: stop, timeoutSec: 60 }
+update:
+  steps:
+    - download: { url: "{{ .paper_url }}", to: server.jar, sha256: "{{ .paper_sha256 }}" }
+  preserve: [world, world_nether, world_the_end, plugins, config, server.properties, bukkit.yml, spigot.yml, ops.json, whitelist.json, banned-players.json, banned-ips.json]
+backup:
+  include: ["*"]
+  exclude: [logs, cache, libraries, versions, crash-reports]

@@ -1,0 +1,57 @@
+id: terraria-tmodloader
+name: Terraria (tModLoader)
+category: other
+description: Terraria server with tModLoader mod support (runs on .NET, provisioned automatically).
+icon: terraria
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/1281930/header.jpg
+imageFit: cover
+os: [linux, windows]
+requirements:
+  runtime: dotnet
+  dotnetVersion: "8.0"   # must match tModLoader.runtimeconfig.json (MonoMod refuses other majors)
+  minMemoryMB: 1024
+  recommendedMemoryMB: 4096
+variables:
+  - { key: world_name, label: World name, type: text, default: "HostDeck" }
+  - { key: world_size, label: World size (new worlds), type: select, default: "2", options: ["1", "2", "3"], description: "1 small, 2 medium, 3 large." }
+  - { key: difficulty, label: Difficulty (new worlds), type: select, default: "0", options: ["0", "1", "2", "3"], description: "0 classic, 1 expert, 2 master, 3 journey." }
+  - { key: max_players, label: Max players, type: number, default: "8" }
+  - { key: password, label: Join password, type: password, default: "" }
+  - { key: motd, label: Message of the day, type: text, default: "Welcome to a HostDeck server" }
+ports:
+  - { name: game, default: 7777, protocol: tcp }
+install:
+  - download: { url: "https://github.com/tModLoader/tModLoader/releases/latest/download/tModLoader.zip", to: tModLoader.zip }
+  - extract: { file: tModLoader.zip, to: ., delete: true }
+  - set:
+      path: serverconfig.txt
+      format: properties
+      values:
+        port: "{{ .port_game }}"
+        maxplayers: "{{ .max_players }}"
+        password: "{{ .password }}"
+        motd: "{{ .motd }}"
+        worldname: "{{ .world_name }}"
+        worldpath: '{{ replace "\\" "/" .server_dir }}/worlds'
+        world: '{{ replace "\\" "/" .server_dir }}/worlds/{{ .world_name }}.wld'
+        autocreate: "{{ .world_size }}"
+        difficulty: "{{ .difficulty }}"
+start:
+  linux:
+    exe: "{{ .dotnet }}"
+    args: &tmlargs ["tModLoader.dll", "-server", "-nosteam", "-config", "serverconfig.txt", "-tmlsavedirectory", "{{ .server_dir }}/tModLoader"]
+  windows:
+    exe: "{{ .dotnet }}"
+    args: *tmlargs
+  env:
+    DOTNET_ROOT: "{{ .dotnet_root }}"
+  readyPattern: '(?i)Server started'
+stop: { command: exit, timeoutSec: 60 }
+update:
+  steps:
+    - download: { url: "https://github.com/tModLoader/tModLoader/releases/latest/download/tModLoader.zip", to: tModLoader.zip }
+    - extract: { file: tModLoader.zip, to: ., delete: true }
+  preserve: [worlds, tModLoader, serverconfig.txt]
+backup:
+  include: [worlds, tModLoader, serverconfig.txt, .hostdeck]
+  exclude: [tModLoader/Logs]

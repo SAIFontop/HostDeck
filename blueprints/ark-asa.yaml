@@ -1,0 +1,42 @@
+id: ark-asa
+name: ARK Survival Ascended
+category: steam
+description: ARK Survival Ascended dedicated server (SteamCMD app 2430930). Windows only. Needs the Visual C++ and DirectX runtimes.
+icon: ark
+image: https://cdn.cloudflare.steamstatic.com/steam/apps/2399830/header.jpg
+imageFit: cover
+os: [windows]
+requirements:
+  runtime: none
+  steamcmd: true
+  minMemoryMB: 12288
+  recommendedMemoryMB: 16384
+variables:
+  - { key: session_name, label: Server name, type: text, default: "HostDeck ARK" }
+  - { key: map, label: Map, type: select, default: TheIsland_WP, options: [TheIsland_WP, ScorchedEarth_WP, TheCenter_WP, Aberration_WP, Extinction_WP, Ragnarok_WP, Valguero_WP, Astraeos_WP, LostColony_WP] }
+  - { key: max_players, label: Max players, type: number, default: "70" }
+  - { key: admin_password, label: Admin password, type: password, default: "", required: true }
+  - { key: server_password, label: Join password, type: password, default: "" }
+  - { key: battleye, label: BattlEye anti-cheat, type: boolean, default: "false" }
+ports:
+  - { name: game, default: 7777, protocol: udp }
+  - { name: rcon, default: 27020, protocol: tcp }
+install:
+  - steamcmd: { app: "2430930" }
+start:
+  windows:
+    exe: ShooterGame/Binaries/Win64/ArkAscendedServer.exe
+    args:
+      - '{{ .map }}?listen?SessionName={{ .session_name }}?Port={{ .port_game }}?MaxPlayers={{ .max_players }}?RCONEnabled=True?RCONPort={{ .port_rcon }}?ServerAdminPassword={{ .admin_password }}{{ if .server_password }}?ServerPassword={{ .server_password }}{{ end }}'
+      - "-WinLiveMaxPlayers={{ .max_players }}"
+      - '{{ if not (bool .battleye) }}-NoBattlEye{{ end }}'
+      - -servergamelog
+  readyPattern: ""
+stop: { command: "", timeoutSec: 90 }
+update:
+  steps:
+    - steamcmd: { app: "2430930" }
+  preserve: [ShooterGame/Saved]
+backup:
+  include: [ShooterGame/Saved, .hostdeck]
+  exclude: [ShooterGame/Saved/Logs, ShooterGame/Saved/Crashes]
