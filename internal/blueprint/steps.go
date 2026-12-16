@@ -139,7 +139,12 @@ func (e *runEnv) stepSteamCMD(ctx context.Context, s *SteamCMDStep, prog func(fl
 	var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {
 		if attempt > 1 {
-			e.logf(fmt.Sprintf("SteamCMD: retrying (attempt %d/3): %v", attempt, lastErr))
+			if strings.Contains(lastErr.Error(), "Missing configuration") {
+				// Normal on a SteamCMD that has not fetched Steam's config yet; the next run works.
+				e.logf(fmt.Sprintf("SteamCMD: Steam's config was not loaded yet, trying again (attempt %d/3)", attempt))
+			} else {
+				e.logf(fmt.Sprintf("SteamCMD: retrying (attempt %d/3): %v", attempt, lastErr))
+			}
 			select {
 			case <-ctx.Done():
 				return ctx.Err()

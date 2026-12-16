@@ -321,6 +321,15 @@ func ensureSteamCMD(ctx context.Context, cacheDir string, logf func(string)) (st
 		}
 		return "", fmt.Errorf("steamcmd bootstrap: %w", lastErr)
 	}
+	// A fresh SteamCMD that has never logged in fails its first app_update with
+	// "Missing configuration". One anonymous login beforehand fetches the client config.
+	logf("Signing SteamCMD in to Steam (first run)...")
+	if _, err := runLogged(ctx, dir, nil, logf, nil, exe, "+login", "anonymous", "+quit"); err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		logf(fmt.Sprintf("SteamCMD sign-in warm-up failed (%v); continuing", err))
+	}
 	if err := os.WriteFile(filepath.Join(dir, completeMarker), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
 		return "", err
 	}
